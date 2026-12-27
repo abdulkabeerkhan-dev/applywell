@@ -1,0 +1,32 @@
+{
+  "name": "applywell",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "build": "node build.mjs",
+    "check": "tsc --noEmit && node --test --experimental-strip-types test/*.test.ts",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fontsource-variable/overpass": "^6.0.0",
+    "docx": "^9.21.0",
+    "mammoth": "^1.13.1",
+    "pdfjs-dist": "^6.5.438",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "description": "Finds remote jobs that hire where you live and prepares applications you check and send yourself."
+}

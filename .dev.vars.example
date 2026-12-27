@@ -1,0 +1,17 @@
+# Copy this file to .dev.vars, then fill in ONE of the AI choices. Leave them all out to use Cloudflare's free AI allowance.
+# Never share .dev.vars. Git already ignores it.
+
+# Choice 1 (free plan): Groq, from https://console.groq.com. Any other service that speaks the OpenAI format works here too.
+# AI_BASE_URL="https://api.groq.com/openai/v1"
+# AI_API_KEY=""
+# AI_MODEL="openai/gpt-oss-120b"
+
+# Choice 2 (free): a model on your own computer with Ollama, from https://ollama.com. Needs a strong computer, and your CV never leaves it
+# AI_BASE_URL="http://127.0.0.1:11434/v1"
+# AI_MODEL="gpt-oss:20b"
+
+# Choice 3 (paid): Claude, from https://platform.claude.com
+# ANTHROPIC_API_KEY=""
+
+# Optional: a free Himalayas key, from https://himalayas.app/signup/developer
+# HIMALAYAS_KEY=""
