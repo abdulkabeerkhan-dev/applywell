@@ -73,6 +73,7 @@ test("results the CV doesn't show are caught", () => {
   const src = JSON.stringify(cv), line = "I answer 60 tickets a day in Zendesk and have written help articles that reduce repeat inquiries.";
   assert.deepEqual(boasts(line, src).map((f) => f.detail), ["reduce repeat inquiries"]);
   assert.equal(clip(line, "reduce repeat inquiries"), "I answer 60 tickets a day in Zendesk and have written help articles.");
+  assert.equal(clip("I have long ticket experience, familiarity with Jira and Zendesk, and proven ability to write docs.", "proven ability to write docs"), "I have long ticket experience, and familiarity with Jira and Zendesk.");
   assert.equal(clip("I reduce repeat inquiries.", "reduce repeat inquiries"), "");
   assert.equal(boasts(line, src + " cut repeat questions").length, 0);
   assert.equal(boasts("I will help Acme improve its replies. Acme reduced churn. I have not improved a process.", src).length, 0);

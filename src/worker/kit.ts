@@ -44,7 +44,10 @@ export function clip(line: string, detail: string): string {
   const at = line.indexOf(detail);
   if (at < 0) return "";
   const before = line.slice(0, at), cutAt = Math.max(...[...before.matchAll(/,?\s+(?:that|which|to|and|while|by|with)\s+(?=[^,]*$)/g)].map((m) => m.index ?? -1), -1);
-  const left = cutAt > 0 ? before.slice(0, cutAt).trim() : "", rest = line.slice(at + detail.length).replace(/[.!?]+$/, "");
+  let left = cutAt > 0 ? before.slice(0, cutAt).trim() : "";
+  // "A, B, and C" without C reads "A, and B".
+  if (/^,\s+and\s/.test(before.slice(cutAt)) && /,\s+(?!and\b)[^,]+$/.test(left)) left = left.replace(/,\s+([^,]+)$/, ", and $1");
+  const rest = line.slice(at + detail.length).replace(/[.!?]+$/, "");
   const next = (left + (/^,\s/.test(rest) ? rest : "")).replace(/[,;\s]+$/, "");
   return left.split(/\s+/).length >= 7 ? next + "." : "";
 }
