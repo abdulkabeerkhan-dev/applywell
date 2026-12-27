@@ -10,15 +10,17 @@ You open it in your browser, like any website. You can run it on your own comput
 
 You need [Node 22 or newer](https://nodejs.org).
 
-1. [Download the ZIP](https://github.com/abdulkabeerkhan-dev/applywell/archive/refs/heads/main.zip) and unzip it.
-2. Open a terminal in the folder and run:
+1. [Download the ZIP](https://github.com/abdulkabeerkhan-dev/applywell/archive/refs/heads/main.zip) and unzip it. You get a folder called `applywell-main`.
+2. Open a terminal inside that folder and run:
 
    ```
    npm install
    npm start
    ```
 
-3. Open http://localhost:8787 and add your CV.
+   You may see a yellow warning about install scripts for `esbuild` and `workerd`. That's fine, carry on.
+
+3. Open http://localhost:8787 and add your CV. Reading it can take half a minute, and a job search about a minute.
 
 The first time, we need an AI to read your CV. If you do nothing, we use Cloudflare's free daily allowance, and a browser window asks you to sign in or make a free account.
 

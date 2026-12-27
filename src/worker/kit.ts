@@ -28,6 +28,27 @@ export function borrowed(text: string, source: string, job: Pick<Job, "title" | 
   return [...new Set(text.split(/(?<=[.!?])\s+|\n+/).filter((x) => /\b(I|I’ve|I've|my)\b/i.test(x) && !/\b(not|haven['’]t|don['’]t|no|new to|learn|yet|your?)\b/i.test(x)).flatMap((x) => invented(x, fine)))];
 }
 
+// Results people like to claim. Words in one row mean the same, so a CV that says "cut" backs "reduced".
+const RESULTS = [/\b(reduc\w*|cut(?:s|ting)?|lower(?:s|ed|ing)|decreas\w*|fewer|minimi[sz]\w*)\b/i, /\b(improv\w*|increas\w*|rais(?:ed|es|ing)|boost\w*|grew|enhanc\w*|strengthen\w*)\b/i, /\b(efficien\w*|quickly|swift\w*|promptly|rapid\w*|faster|streamlin\w*|optimi[sz]\w*|sped up)\b/i, /\b(first[- ](?:contact|call)[\w -]*)/i, /\b(proven|exceptional\w*|outstanding|consistently)\b/i];
+/** Results in `text` that `source` doesn't show, with the sentence each one is in. */
+export function boasts(text: string, source: string, needsMe = true): Found[] {
+  return text.split(SENTENCE).map((l) => l.trim()).filter(Boolean).flatMap((line) => {
+    if ((needsMe && !/\b(I|my|me)\b|I[’'](?:ve|m)/i.test(line)) || GAP.test(line)) return [];
+    // What they would do in the job, or hope to do, isn't a claim about the past.
+    const claim = line.split(/\b(?:will|would|can|could|want|hope|plan|look forward|learn)\b/i)[0];
+    return RESULTS.flatMap((re) => { const m = claim.match(re); return m && !re.test(source) ? [{ line, detail: line.slice(m.index ?? 0).split(/[,.;]/)[0].slice(0, 80) }] : []; }).slice(0, 1);
+  });
+}
+/** Takes the clause that makes the claim out of its sentence, or "" when that leaves too little. */
+export function clip(line: string, detail: string): string {
+  const at = line.indexOf(detail);
+  if (at < 0) return "";
+  const before = line.slice(0, at), cutAt = Math.max(...[...before.matchAll(/,?\s+(?:that|which|to|and|while|by|with)\s+(?=[^,]*$)/g)].map((m) => m.index ?? -1), -1);
+  const left = cutAt > 0 ? before.slice(0, cutAt).trim() : "", rest = line.slice(at + detail.length).replace(/[.!?]+$/, "");
+  const next = (left + (/^,\s/.test(rest) ? rest : "")).replace(/[,;\s]+$/, "");
+  return left.split(/\s+/).length >= 7 ? next + "." : "";
+}
+
 const FACT: [RegExp, (c: Cv) => string][] = [
   [/^(legal )?first name|^given name/i, (c) => c.name.split(" ")[0] ?? ""], [/^(legal )?last name|^surname|^family name/i, (c) => c.name.split(" ").slice(1).join(" ")],
   [/^(full |your |legal )?name\b/i, (c) => c.name], [/^e-?mail/i, (c) => c.email], [/^(mobile |cell )?phone|^mobile/i, (c) => c.phone],
@@ -98,18 +119,22 @@ Shape: {"headline":"","summary":"","skills":[""],"bullets":[{"id":"0.0","text":"
   try {
     const drafted = kit.answers.filter((a) => !a.yours && open.some((q) => q.label === a.label));
     const found = await factCheck(env, cv, [kit.summary !== cv.summary ? kit.summary : "", kit.letter, ...drafted.map((a) => a.text), ...kit.bullets.flatMap((r, i) => r.filter((b, k) => b !== cv.roles[i].bullets[k]))].join("\n"));
+    // The model misses these, so we look for them ourselves.
+    const mine = cvText(cv);
+    for (const f of [...boasts(kit.letter, mine), ...drafted.flatMap((a) => boasts(a.text, mine)), ...(kit.summary !== cv.summary ? boasts(kit.summary, mine, false) : [])]) if (!found.some((x) => x.line === f.line)) found.push(f);
     const inLetter = found.filter((f) => kit.letter.includes(f.line));
     strike(kit, cv, found.filter((f) => !inLetter.includes(f)));
     if (inLetter.length) {
       const again = await ask(env, `You correct a cover letter that says things about the person their CV does not show. Write it again so that every statement about the person is in the CV. Leave the listed claims out, don't reword them. Keep it 110 to 170 words, first person, exactly 3 short paragraphs separated by \\n\\n, complete sentences, plain English. The second paragraph says why this role at this company fits that experience, and names the company. No greeting and no sign-off. Being honest about one gap is fine.
 Shape: {"letter":""}`, [block("CV", cvText(cv)), block("JOB", `${job.title} at ${job.company}\n${digest(job.body, 1800)}`), block("LETTER", kit.letter), block("CLAIMS TO LEAVE OUT", inLetter.map((f) => "- " + (f.detail || f.line)).join("\n"))].join("\n\n"), 3000);
       const next = typeof again?.letter === "string" ? again.letter.replace(/\s*—\s*/g, ", ").replace(/[\u2010\u2011]/g, "-").trim().slice(0, 2600) : "";
-      if (next.split(/\s+/).length >= 70) { kit.letter = next; strike(kit, cv, (await factCheck(env, cv, next)).filter((f) => next.includes(f.line))); }
+      if (next.split(/\s+/).length >= 70) { kit.letter = next; const left = (await factCheck(env, cv, next)).filter((f) => next.includes(f.line)); strike(kit, cv, [...left, ...boasts(next, mine).filter((f) => !left.some((x) => x.line === f.line))]); }
       else strike(kit, cv, inLetter);
       kit.checks = kit.checks.filter((c) => !/^(Check these in|Your cover letter uses)/.test(c));
       const odd = invented(kit.letter, cvText(cv) + "\n" + cv.name + "\n" + cv.place + "\n" + job.body + "\n" + job.title + "\n" + job.company + "\n" + job.location);
       if (odd.length) kit.checks.push(`Check these in your cover letter, since they aren’t in your CV or the job post: ${odd.slice(0, 5).join(", ")}.`);
     }
+    kit.letter = tidyLetter(kit.letter);
     // Always true, and it keeps the letter about this job when our checks cut the lines that said so.
     if (kit.letter && !squash(kit.letter).includes(squash(job.company))) kit.letter += `\n\nI’d like to bring that experience to the ${job.title.replace(/\s*[([].*$/, "").trim() || job.title} role at ${job.company}.`;
     if (kit.letter.split(/\s+/).length < 60) kit.checks.push("Your cover letter is short after our checks. Add a line or two in your own words.");
@@ -123,7 +148,7 @@ Shape: {"letter":""}`, [block("CV", cvText(cv)), block("JOB", `${job.title} at $
   if (lent.length) kit.checks.push(`Your cover letter ties you to ${lent.slice(0, 5).join(", ")}, which comes from the job post, not your CV. Cut it unless it’s true.`);
   return kit;
 }
-const GAP = /\b(do not|don['’]t|have not|haven['’]t|not yet|no direct|new to)\b/i;
+const GAP = /\b(lack|lacking|limited|do not|don['’]t|have not|haven['’]t|not yet|no direct|new to)\b/i;
 type Found = { line: string; detail: string };
 async function factCheck(env: Env, cv: Cv, text: string): Promise<Found[]> {
   const lines = text.split(SENTENCE).map((l) => l.trim()).filter(Boolean);
@@ -136,18 +161,27 @@ const SENTENCE = /(?<=[.!?])\s+|\n+/;
 
 /** Takes unsupported sentences out of the draft, and says so. */
 export function strike(kit: Kit, cv: Cv, found: Found[]) {
-  const cut = (t: string, line: string) => t.replace(line, "").replace(/[ \t]{2,}/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const cut = (t: string, line: string, detail = "") => t.replace(line, () => (detail ? clip(line, detail) : "")).replace(/[ \t]{2,}/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   for (const { line, detail } of found) {
     const why = detail && line.includes(detail) ? detail : line.slice(0, 70);
     if (kit.summary.includes(line) && kit.summary !== cv.summary) { kit.summary = cv.summary || cut(kit.summary, line); kit.checks.push(`We kept your own profile, because the rewrite said “${why}”.`); }
     kit.bullets.forEach((r, i) => r.forEach((b, k) => { const own = cv.roles[i].bullets[k]; if (b !== own && b.includes(line)) { r[k] = own; kit.checks.push(`We kept your wording for “${own.slice(0, 60)}”, because the rewrite said “${why}”.`); } }));
-    if (kit.letter.includes(line)) { kit.letter = cut(kit.letter, line); kit.checks.push(`We took “${why}” out of your cover letter, because your CV doesn’t show it.`); }
-    for (const a of kit.answers) if (!a.yours && a.text.includes(line)) { a.text = cut(a.text, line); if (!a.text) a.yours = true; kit.checks.push(`We took “${why}” out of your answer to “${a.label.slice(0, 50)}”, because your CV doesn’t show it.`); }
+    if (kit.letter.includes(line)) { kit.letter = cut(kit.letter, line, detail); kit.checks.push(`We took “${why}” out of your cover letter, because your CV doesn’t show it.`); }
+    for (const a of kit.answers) if (!a.yours && a.text.includes(line)) { a.text = cut(a.text, line, detail); if (!a.text) a.yours = true; kit.checks.push(`We took “${why}” out of your answer to “${a.label.slice(0, 50)}”, because your CV doesn’t show it.`); }
   }
 }
 
 const PAST = new Set("wrote led built ran made grew won kept taught sold set cut held oversaw took gave brought drove began sent spoke met found rebuilt rewrote chose dealt got went did was were had".split(" "));
 const past = (t: string) => { const w = squash(t).split(" ").find((x) => !x.endsWith("ly")) ?? ""; return /ed$/.test(w) || PAST.has(w); };
+
+/** "Answered 55 tickets" becomes "I answered 55 tickets", and one long block becomes two paragraphs. */
+export function tidyLetter(letter: string): string {
+  let t = letter.trim();
+  const first = t.split(/\s/)[0] ?? "";
+  if (/^\p{Lu}\p{Ll}+$/u.test(first) && past(first)) t = "I " + first.toLowerCase() + t.slice(first.length);
+  const lines = t.split(/(?<=[.!?])\s+/);
+  return !t.includes("\n") && lines.length >= 4 ? lines.slice(0, 2).join(" ") + "\n\n" + lines.slice(2).join(" ") : t;
+}
 
 /** Checks the draft against the CV and puts the person's own words back wherever it strayed. */
 export function guard(out: any, cv: Cv, job: Job, verdict: Verdict | null, answers: Answer[], open: Question[]): Kit {
@@ -174,7 +208,8 @@ export function guard(out: any, cv: Cv, job: Job, verdict: Verdict | null, answe
     // Figures must come from this very line, so results can't move between jobs.
     const lost = numbers(was).some((n) => !numbers(now).includes(n)), moved = numbers(now).some((n) => !numbers(was).includes(n));
     if (lost || moved || invented(now, source).length) { checks.push(`We kept your wording for “${was.slice(0, 60)}${was.length > 60 ? "…" : ""}”, because the rewrite changed the facts.`); continue; }
-    if (past(was) && !past(now)) continue; // a finished job stays in the past tense
+    if (past(was) !== past(now)) continue; // keep the tense: a finished job stays in the past, a current one in the present
+    if (boasts(now, source, false).length) continue; // a new result nobody mentioned
     bullets[i][k] = now;
   }
   const known = source + "\n" + job.body + "\n" + job.title + "\n" + job.company + "\n" + job.location;

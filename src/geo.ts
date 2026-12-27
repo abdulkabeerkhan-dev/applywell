@@ -39,9 +39,9 @@ const ALIASES: [RegExp, string][] = [
   [/\bBosnia\b/gi, "BA"], [/\bMacedonia\b/gi, "MK"],
   // Places that postings name without the country.
   [/\b(?:San Francisco|New York|NYC|Boston|Seattle|Austin|Chicago|Denver|Los Angeles|Atlanta|Washington,? D\.?C\.?|Miami|Portland|Bay Area)\b/g, "US"],
-  [/\b(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Wisconsin|Wyoming)\b/g, "US"],
+  [/\b(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|New Mexico|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Wisconsin|Wyoming)\b/g, "US"],
   [/,\s*(?:CA|NY|TX|WA|MA|CO|IL|FL|GA|NC|VA|OR|PA|NJ|AZ|UT|OH|MI|MN|DC)\b/g, "US"],
-  [/\bLondon\b/g, "GB"], [/\b(?:Toronto|Vancouver|Montreal|Ontario|British Columbia|Quebec|Alberta)\b/g, "CA"],
+  [/\b(?:District of Columbia|West Coast|East Coast|Washington)\b/g, "US"], [/\bCalgary\b/g, "CA"], [/\bLondon\b/g, "GB"], [/\b(?:Toronto|Vancouver|Montreal|Ontario|British Columbia|Quebec|Alberta)\b/g, "CA"],
   [/\b(?:Berlin|Munich|Hamburg)\b/g, "DE"], [/\bParis\b/g, "FR"], [/\bAmsterdam\b/g, "NL"], [/\bDublin\b/g, "IE"],
   [/\b(?:Barcelona|Madrid)\b/g, "ES"], [/\bLisbon\b/g, "PT"], [/\bWarsaw\b/g, "PL"], [/\bStockholm\b/g, "SE"],
   [/\b(?:Bangalore|Bengaluru|Mumbai|Hyderabad|New Delhi|Delhi|Pune|Chennai|Gurgaon|Gurugram)\b/g, "IN"],
@@ -61,10 +61,18 @@ const NAMES: [RegExp, string][] = COUNTRY_CODES
   .map((c) => [new RegExp(`\\b${countryName(c).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ & /g, " (?:&|and) ")}(?![A-Za-z])`, "gi"), c] as [RegExp, string])
   .sort((a, b) => b[0].source.length - a[0].source.length);
 
+// "Remote - TX". A few state codes are also country codes, so those need another state beside them to be sure.
+const STATES = new Set("AL AK AZ AR CA CO CT DC DE FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(" "));
+const EITHER = new Set("AR CA CO DE ID IL IN".split(" "));
+const stateOf = (part: string) => { const m = part.match(/^\s*(?:remote|washington)\s*[-–,]\s*([A-Z]{2})(?:\s+metro)?\s*$/i); return m && STATES.has(m[1]) ? m[1] : ""; };
+
 /** "*" = worldwide, "" = not stated, otherwise codes such as "US|CA|r:emea". */
 export function readGeo(text: string): string {
   // Boards list several places as "Home based - EMEA; Office based - Taipei". Offices don't count when there is a remote option.
   const parts = text.split(";").map((p) => p.trim()).filter(Boolean);
+  const states = parts.map(stateOf);
+  if (parts.length && states.every(Boolean)) return states.length > 1 || !EITHER.has(states[0]) ? "US" : `US|${states[0]}`;
+  if (/^\s*(?:remote\s*[-–,]\s*)?georgia\s*$/i.test(text)) return "US|GE";
   if (parts.length > 1) {
     const home = parts.filter((p) => !/^(office|on-?site|hybrid)/i.test(p)), all = (home.length ? home : parts).map(readGeo);
     return all.includes("*") ? "*" : [...new Set(all.flatMap((g) => g.split("|")).filter(Boolean))].join("|");

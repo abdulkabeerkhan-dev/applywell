@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { openTo, placeOf, readGeo } from "../src/geo.ts";
-import { asksPay, borrowed, guard, invented, noAi, strike } from "../src/worker/kit.ts";
+import { asksPay, boasts, borrowed, clip, guard, invented, noAi, strike, tidyLetter } from "../src/worker/kit.ts";
 import { readVerdict, scoreOf } from "../src/worker/match.ts";
 import { plain } from "../src/worker/text.ts";
 import { fromAshby, fromGreenhouse, fromHimalayas } from "../src/worker/feeds.ts";
@@ -13,7 +13,7 @@ test("who can apply", () => {
     ["Remote, EMEA", "PK", "no"], ["Remote (APAC)", "PK", "yes"], ["Remote, EMEA", "NG", "yes"], ["Home based - Worldwide", "NG", "yes"],
     ["Remote - North America", "MX", "yes"], ["South Africa", "NG", "no"], ["South Africa", "ZA", "yes"], ["Africa", "NG", "yes"],
     ["India, Pakistan, Bangladesh", "PK", "yes"], ["San Francisco, CA", "PK", "no"], ["Remote, Canada; Remote, UK", "GB", "yes"],
-    ["Remote, KSA", "PK", "no"], ["Remote, KSA", "SA", "yes"], ["Home based - Worldwide; Office Based - Taipei, Taiwan", "PK", "yes"], ["Home Based - APAC; Office Based - Beijing, China", "PK", "yes"], ["Home based - EMEA; Office Based - Lahore", "PK", "no"], ["Türkiye", "TR", "yes"], ["MEA", "NG", "yes"], ["Join us remotely", "US", "unclear"], ["Anywhere in the United States", "PK", "no"], ["Global, except nowhere", "PK", "yes"], ["Nigeria", "NE", "no"], ["Guinea-Bissau", "GN", "no"],
+    ["Remote - AZ; Remote - CA; Remote - TX", "PK", "no"], ["Remote - AZ; Remote - CA", "CA", "no"], ["Remote - TX", "US", "yes"], ["Remote - CA", "CA", "yes"], ["Remote - IN; Remote - MI", "IN", "no"], ["Remote - Georgia", "PK", "no"], ["Georgia", "GE", "yes"], ["Remote - PA Metro", "US", "yes"], ["District of Columbia", "PK", "no"], ["Remote, KSA", "PK", "no"], ["Remote, KSA", "SA", "yes"], ["Home based - Worldwide; Office Based - Taipei, Taiwan", "PK", "yes"], ["Home Based - APAC; Office Based - Beijing, China", "PK", "yes"], ["Home based - EMEA; Office Based - Lahore", "PK", "no"], ["Türkiye", "TR", "yes"], ["MEA", "NG", "yes"], ["Join us remotely", "US", "unclear"], ["Anywhere in the United States", "PK", "no"], ["Global, except nowhere", "PK", "yes"], ["Nigeria", "NE", "no"], ["Guinea-Bissau", "GN", "no"],
     ["Austria", "AU", "no"], ["Remote - Northern America", "US", "yes"], ["Papua New Guinea", "GN", "no"], ["South Korea", "KP", "no"], ["Indiana", "IN", "no"],
   ] as const) assert.equal(geo(t, c), want, `${t} for ${c}`);
 });
@@ -68,4 +68,14 @@ test("unsupported lines are cut", () => {
   const k: any = { summary: "Support specialist who works remotely.", bullets: [["Answered 60 tickets a day in Zendesk", "Led help articles"]], letter: "I answer tickets. This matches my fully remote role. I like Acme.", answers: [], checks: [] };
   strike(k, cv, [{ line: "This matches my fully remote role.", detail: "fully remote" }, { line: "Led help articles", detail: "Led" }, { line: "Support specialist who works remotely.", detail: "remotely" }]);
   assert.equal(k.letter, "I answer tickets. I like Acme."); assert.equal(k.bullets[0][1], "Wrote help articles"); assert.equal(k.summary, cv.summary); assert.equal(k.checks.length, 3);
+});
+test("results the CV doesn't show are caught", () => {
+  const src = JSON.stringify(cv), line = "I answer 60 tickets a day in Zendesk and have written help articles that reduce repeat inquiries.";
+  assert.deepEqual(boasts(line, src).map((f) => f.detail), ["reduce repeat inquiries"]);
+  assert.equal(clip(line, "reduce repeat inquiries"), "I answer 60 tickets a day in Zendesk and have written help articles.");
+  assert.equal(clip("I reduce repeat inquiries.", "reduce repeat inquiries"), "");
+  assert.equal(boasts(line, src + " cut repeat questions").length, 0);
+  assert.equal(boasts("I will help Acme improve its replies. Acme reduced churn. I have not improved a process.", src).length, 0);
+  assert.equal(boasts("I resolve issues efficiently at first contact.", src).length, 1);
+  assert.match(tidyLetter("Answered 60 tickets. Wrote articles. I like Acme. I want to help."), /^I answered 60 tickets\. Wrote articles\.\n\nI like/);
 });

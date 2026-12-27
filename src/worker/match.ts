@@ -119,7 +119,7 @@ For every job return:
 - "open": "yes" if the posting says people in ${countryName(prefs.country)} can do it (or it is open worldwide), "no" if it limits hiring to places or work permits they don't have, "unclear" if it doesn't say.
   A line about how many countries the company has people in is not enough for "yes". If the location field names one place, that place decides.
 - "quote": the exact words from the posting that decide "open", copied character for character, under 25 words. Empty if unclear.
-- "needs": the 5 to 7 requirements that matter most. "need" is under 12 words. "must" is false for nice-to-haves. "met" is "yes", "part" or "no", judged only on what the CV shows. Years of experience and spoken languages count as requirements. "proof" is a short phrase copied from the CV that shows it, empty when "no".
+- "needs": the 5 to 8 requirements that matter most. Include every degree, certificate, number of years, named tool and field of knowledge that the posting says is required, even when the CV lacks it. "need" is under 12 words. "must" is false for nice-to-haves. "met" is "yes", "part" or "no", judged only on what the CV shows. Years of experience and spoken languages count as requirements. "proof" is a short phrase copied from the CV that shows it, empty when "no".
 - "line": one plain sentence to the person ("you"), under 25 words, saying the main reason to apply or to skip.
 Shape: {"jobs":[{"n":1,"open":"","quote":"","needs":[{"need":"","must":true,"met":"","proof":""}],"line":""}]}`;
   const cvBlock = block("CV", cvText(cv).slice(0, 5000));

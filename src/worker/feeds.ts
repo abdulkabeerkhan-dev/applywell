@@ -5,11 +5,11 @@ import { condense, https, plain } from "./text.ts";
 const HOUR = 3600_000, DAY = 24 * HOUR;
 // Company boards that hire remotely. A board that stops answering is retried less and less often.
 const BOARDS: Record<string, string> = {
-  greenhouse: "gitlab remotecom canonical grafanalabs mozilla wikimedia elastic cloudflare consensys okx binance coinbase kraken twilio airtable figma stripe hubspot dropbox reddit discord webflow duolingo affirm instacart samsara mongodb databricks datadog newrelic fastly planetscale cockroachlabs chainlinklabs gemini fivetran dbtlabsinc sourcegraph91 calendly gusto brave turing toptal scaleai axiomzen life360 honeycomb mercury xapo circleci clickhouse temporaltechnologies tailscale oneapp andela bitfinex invisibletech safetywing",
-  lever: "spotify binance aircall kraken veeva palantir wealthsimple shippo voodoo crypto pipedrive mistral superside hopper jobgether lemon.io toggl fullscript sword-health 15five coderpad",
-  ashby: "supabase posthog zapier deel linear n8n ramp notion openai langchain replit cursor vercel railway resend clerk buffer oyster kraken.com elevenlabs cohere sentry plain ashby camunda runway perplexity lovable hackerone doist 1password superhuman float sanity docker duck-duck-go multiverse writer attio modal render airwallex wander remote-people",
+  greenhouse: "gitlab remotecom canonical grafanalabs mozilla wikimedia elastic cloudflare consensys okx binance coinbase twilio airtable figma stripe dropbox reddit discord webflow duolingo affirm instacart samsara mongodb databricks datadog newrelic fastly planetscale cockroachlabs gemini fivetran sourcegraph91 calendly gusto brave turing scaleai life360 honeycomb mercury circleci tailscale invisibletech",
+  lever: "spotify binance veeva palantir wealthsimple crypto pipedrive superside jobgether fullscript 15five coderpad",
+  ashby: "supabase posthog zapier linear n8n ramp notion openai langchain replit vercel railway resend clerk buffer oyster kraken.com elevenlabs cohere sentry plain ashby camunda runway perplexity lovable hackerone 1password float sanity docker duck-duck-go multiverse writer attio modal render airwallex",
 };
-export const SOURCES = ["jobicy", "remoteok", ...Object.entries(BOARDS).flatMap(([k, v]) => v.split(" ").map((t) => `${k}:${t}`))];
+export const SOURCES = ["jobicy", "remoteok", ...Object.entries(BOARDS).flatMap(([k, v]) => v.trim().split(/\s+/).map((t) => `${k}:${t}`))];
 
 const get = async (url: string, env: Env) => {
   const target = env.FEED_PROXY ? env.FEED_PROXY + "u=" + encodeURIComponent(url) : url;

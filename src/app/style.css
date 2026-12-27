@@ -17,6 +17,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn:hover{background:#ffd83f}.btn:active{transform:translateY(1px)}
 .btn:disabled{background:#e4e5e8;color:#6b6e74;cursor:default}
 .btn.small{min-height:44px;padding:3px 16px 0;font-size:16px}.btn.alt{background:var(--ink);color:#fff}.btn.alt:hover{background:#34363a}
+.btn.alt:disabled,.btn.alt:disabled:hover{background:#e4e5e8;color:#6b6e74}.btn:disabled:active{transform:none}
 .btn.red{background:var(--stop);color:#fff}
 .link{background:none;border:0;padding:10px 0;min-height:44px;font-weight:650;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
 .link:hover{text-decoration-thickness:2px}.link:disabled{color:#6b6e74;cursor:default;text-decoration:none}.link.red{color:var(--stop)}
