@@ -30,6 +30,19 @@ export function borrowed(text: string, source: string, job: Pick<Job, "title" | 
 
 // Results people like to claim. Words in one row mean the same, so a CV that says "cut" backs "reduced".
 const RESULTS = [/\b(reduc\w*|cut(?:s|ting)?|lower(?:s|ed|ing)|decreas\w*|fewer|minimi[sz]\w*)\b/i, /\b(improv\w*|increas\w*|rais(?:ed|es|ing)|boost\w*|grew|enhanc\w*|strengthen\w*)\b/i, /\b(efficien\w*|quickly|swift\w*|promptly|rapid\w*|faster|streamlin\w*|optimi[sz]\w*|sped up)\b/i, /\b(first[- ](?:contact|call)[\w -]*)/i, /\b(proven|exceptional\w*|outstanding|consistently)\b/i];
+const PUFF = /\b(?:proven|exceptional(?:ly)?|outstanding|consistently|efficiently|effectively|quickly|swiftly|promptly|rapidly|seamlessly) ?/gi;
+/** Drops boasting words the CV doesn't use, and puts "about 55" back where a rewrite says "up to 55". */
+export function plainer(text: string, source: string): string {
+  const src = source.toLowerCase();
+  const t = text.replace(/\beager\b/gi, "keen")
+    .replace(PUFF, (w) => (src.includes(w.trim().toLowerCase()) ? w : ""))
+    .replace(/\b(?:(about|around|roughly|approximately|nearly|almost|over|more than|up to|at least) )(\d[\d,.]*\d|\d)/gi, (all, _q, n) => {
+      const at = [...source.matchAll(new RegExp(`(?:(about|around|roughly|approximately|nearly|almost|over|more than|up to|at least) )?(?<![\\d.,])${n.replace(/\./g, "\\.")}(?![\\d])`, "gi"))];
+      return at.length === 1 ? `${at[0][1] ? at[0][1].toLowerCase() + " " : ""}${n}` : all;
+    });
+  return t.replace(/\ba (?!one\b|once\b|eu)(?=[aeio]\w)/g, "an ").replace(/\ban (?=[bcdfgjklmnpqrstvwxyz]\w)/g, "a ").replace(/ +([,.;!?])/g, "$1").replace(/ {2,}/g, " ").replace(/(^|(?<!\b(?:e\.g|i\.e|etc|vs))[.!?]\s+)(\p{Ll})/gu, (_m, a, b) => a + b.toUpperCase());
+}
+
 /** Results in `text` that `source` doesn't show, with the sentence each one is in. */
 export function boasts(text: string, source: string, needsMe = true): Found[] {
   return text.split(SENTENCE).map((l) => l.trim()).filter(Boolean).flatMap((line) => {
@@ -119,6 +132,10 @@ Shape: {"headline":"","summary":"","skills":[""],"bullets":[{"id":"0.0","text":"
     [block("CV", `Headline: ${cv.headline}\nSummary: ${cv.summary}\nSkills: ${cv.skills.join(", ")}\n${roles}\n${cv.education.map((e) => `${e.award}, ${e.school} ${e.year}`).join("\n")}\n${cv.extras.join("\n")}`.slice(0, 9000)),
       block("JOB", `${job.title} at ${job.company}\n${digest(job.body, 5000)}`), open.length ? block("QUESTIONS", open.map((q, i) => `${i + 1}. ${q.label}`).join("\n")) : ""].join("\n\n"), 6000);
   const kit = guard(out, cv, job, verdict, answers, open);
+  const words = cvText(cv);
+  kit.letter = plainer(kit.letter, words);
+  if (kit.summary !== cv.summary) kit.summary = plainer(kit.summary, words);
+  for (const a of kit.answers) if (!a.yours && open.some((q) => q.label === a.label)) a.text = plainer(a.text, words);
   try {
     const drafted = kit.answers.filter((a) => !a.yours && open.some((q) => q.label === a.label));
     const found = await factCheck(env, cv, [kit.summary !== cv.summary ? kit.summary : "", kit.letter, ...drafted.map((a) => a.text), ...kit.bullets.flatMap((r, i) => r.filter((b, k) => b !== cv.roles[i].bullets[k]))].join("\n"));
@@ -130,7 +147,7 @@ Shape: {"headline":"","summary":"","skills":[""],"bullets":[{"id":"0.0","text":"
     if (inLetter.length) {
       const again = await ask(env, `You correct a cover letter that says things about the person their CV does not show. Write it again so that every statement about the person is in the CV. Leave the listed claims out, don't reword them. Keep it 110 to 170 words, first person, exactly 3 short paragraphs separated by \\n\\n, complete sentences, plain English. The second paragraph says why this role at this company fits that experience, and names the company. No greeting and no sign-off. Being honest about one gap is fine.
 Shape: {"letter":""}`, [block("CV", cvText(cv)), block("JOB", `${job.title} at ${job.company}\n${digest(job.body, 1800)}`), block("LETTER", kit.letter), block("CLAIMS TO LEAVE OUT", inLetter.map((f) => "- " + (f.detail || f.line)).join("\n"))].join("\n\n"), 3000);
-      const next = typeof again?.letter === "string" ? again.letter.replace(/\s*—\s*/g, ", ").replace(/[\u2010\u2011]/g, "-").trim().slice(0, 2600) : "";
+      const next = typeof again?.letter === "string" ? plainer(again.letter, words).replace(/\s*—\s*/g, ", ").replace(/[\u2010\u2011]/g, "-").trim().slice(0, 2600) : "";
       if (next.split(/\s+/).length >= 70) { kit.letter = next; const left = (await factCheck(env, cv, next)).filter((f) => next.includes(f.line)); strike(kit, cv, [...left, ...boasts(next, mine).filter((f) => !left.some((x) => x.line === f.line))]); }
       else strike(kit, cv, inLetter);
       kit.checks = kit.checks.filter((c) => !/^(Check these in|Your cover letter uses)/.test(c));

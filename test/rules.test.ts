@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { openTo, placeOf, readGeo } from "../src/geo.ts";
-import { asksPay, boasts, borrowed, clip, guard, invented, noAi, strike, tidyLetter } from "../src/worker/kit.ts";
+import { asksPay, boasts, borrowed, clip, guard, invented, noAi, plainer, strike, tidyLetter } from "../src/worker/kit.ts";
 import { readVerdict, scoreOf } from "../src/worker/match.ts";
 import { plain } from "../src/worker/text.ts";
 import { fromAshby, fromGreenhouse, fromHimalayas } from "../src/worker/feeds.ts";
@@ -79,4 +79,19 @@ test("results the CV doesn't show are caught", () => {
   assert.equal(boasts("I will help Acme improve its replies. Acme reduced churn. I have not improved a process.", src).length, 0);
   assert.equal(boasts("I resolve issues efficiently at first contact.", src).length, 1);
   assert.match(tidyLetter("Answered 60 tickets. Wrote articles. I like Acme. I want to help."), /^I answered 60 tickets\. Wrote articles\.\n\nI like/);
+});
+test("boasting words and changed amounts are put right", () => {
+  const src = "Answered about 55 tickets a day. Took 70 calls a day. Held a 94% score. Phone and chat support.";
+  assert.equal(plainer("I handle up to 55 tickets and took up to 70 calls.", src), "I handle about 55 tickets and took 70 calls.");
+  assert.equal(plainer("Jira equips me to handle chat, email, and phone efficiently, and my history helps.", src), "Jira equips me to handle chat, email, and phone, and my history helps.");
+  assert.equal(plainer("I am eager to learn, and my proven support abilities help. I have an exceptional record.", src), "I am keen to learn, and my support abilities help. I have a record.");
+  assert.equal(plainer("Consistently scored 94%. I had an hour and a user.", src), "Scored 94%. I had an hour and a user.");
+  assert.equal(plainer("A one-time fix, e.g. a reset. Tools etc. are fine for a one-off.", src), "A one-time fix, e.g. a reset. Tools etc. are fine for a one-off.");
+});
+test("a degree the AI skipped still counts", () => {
+  const n = [{ need: "Zendesk", must: true, met: "yes", proof: "tickets a day in Zendesk" }, { need: "Support", must: true, met: "yes", proof: "Support Specialist" }];
+  const j = { ...job, body: "We need a Bachelor's degree in Computer Science." };
+  const v = readVerdict({ needs: n }, j, cv, ["PK"]);
+  assert.equal(v.needs.at(-1)?.met, "no"); assert.equal(scoreOf(v.needs, "yes"), 67);
+  assert.equal(readVerdict({ needs: n }, { ...job, body: "Bachelor's degree or equivalent experience." }, cv, ["PK"]).needs.length, 2);
 });

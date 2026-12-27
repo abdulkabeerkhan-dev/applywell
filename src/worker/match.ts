@@ -36,6 +36,8 @@ export function scoreOf(needs: Need[], open: Open): number {
   return open === "no" ? Math.min(s, 15) : s;
 }
 
+const DEGREE = /\b(?:bachelor[’\'s]*|master[’\']s|degree|B\.?Sc?\b|BBA|BCom|B\.?A\b|M\.?Sc?\b|MBA|undergraduate)/i;
+
 export function readVerdict(v: any, job: Job, cv: Cv, countries: string[]): Verdict {
   const byText = openTo(job.geo, countries);
   const said: Open = v?.open === "yes" || v?.open === "no" ? v.open : "unclear";
@@ -56,6 +58,9 @@ export function readVerdict(v: any, job: Job, cv: Cv, countries: string[]): Verd
     if (met === "part" && !w.length) met = "no";
     return { need: String(n?.need ?? "").trim().slice(0, 140), must: n?.must !== false, met, proof: met === "no" ? "" : proof };
   }).filter((n: Need) => n.need);
+  // The AI sometimes leaves the degree out, which makes a job look like a better fit than it is.
+  const line = needs.some((n) => /degree|bachelor|diploma|graduat/i.test(n.need)) ? undefined : job.body.split(/\n|(?<=[.!?]) /).find((l) => DEGREE.test(l) && l.length < 300 && !/equivalent|preferred|a plus|nice to have|bonus|not required|desirable|or experience/i.test(l));
+  if (line) { const own = cv.education.find((e) => DEGREE.test(e.award)); needs.push({ need: "The degree they ask for", must: true, met: own ? "part" : "no", proof: own?.award ?? "" }); }
   return { open, quote: backed && open === said ? quote : "", needs, line: typeof v?.line === "string" ? v.line.trim().slice(0, 220) : "" };
 }
 
